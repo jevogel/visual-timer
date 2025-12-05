@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Visual Timer</title>
+    <style>
+      :root {
+        --bg-color: #f0f2f5;
+        --text-color: #333;
+        --card-bg: white;
+        --card-shadow: rgba(0, 0, 0, 0.1);
+        --clock-face-stroke: #eee;
+        --tick-color: #333;
+        --sub-text-color: #666;
+        --input-bg: rgba(255, 255, 255, 0.9);
+        --input-border: #ddd;
+        --settings-bg: white;
+      }
+
+      body.dark-mode {
+        --bg-color: #18191a;
+        --text-color: #e4e6eb;
+        --card-bg: #242526;
+        --card-shadow: rgba(0, 0, 0, 0.5);
+        --clock-face-stroke: #3a3b3c;
+        --tick-color: #e4e6eb;
+        --sub-text-color: #b0b3b8;
+        --input-bg: rgba(36, 37, 38, 0.9);
+        --input-border: #3a3b3c;
+        --settings-bg: #242526;
+      }
+
+      body {
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
+          Arial, sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+        margin: 0;
+        background-color: var(--bg-color);
+        color: var(--text-color);
+        transition:
+          background-color 0.3s,
+          color 0.3s;
+      }
+
+      .timer-wrapper {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 20px;
+      }
+
+      .timer-container {
+        position: relative;
+        width: 420px; /* Increased size for outside numbers */
+        height: 420px;
+        background: var(--card-bg);
+        border-radius: 50%;
+        box-shadow: 0 10px 25px var(--card-shadow);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        transition:
+          background-color 0.3s,
+          box-shadow 0.3s;
+        padding: 10px; /* Add padding inside the card */
+      }
+
+      /* The SVG takes up the full container */
+      svg {
+        width: 100%;
+        height: 100%;
+        transform: rotate(-90deg); /* Rotate so 0 is at top */
+        overflow: visible;
+      }
+
+      /* Clock face text */
+      .clock-text {
+        font-size: 16px;
+        fill: var(--sub-text-color);
+        font-weight: bold;
+        text-anchor: middle;
+        dominant-baseline: middle;
+        transition: fill 0.3s;
+      }
+
+      /* Fix rotation of text so it's upright */
+      .clock-text text {
+        transform-box: fill-box;
+        transform-origin: center;
+      }
+
+      .input-container {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        z-index: 20;
+      }
+
+      .controls-container {
+        position: absolute;
+        top: 55%; /* Start below the center */
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px; /* Tighter gap to save space */
+        z-index: 10;
+        padding-top: 10px; /* Reduced gap from input */
+      }
+
+      input[type="number"] {
+        width: 120px; /* Increased width for 3 digits */
+        font-size: 48px;
+        text-align: center;
+        border: none;
+        background: transparent;
+        color: var(--text-color);
+        font-weight: bold;
+        padding: 0;
+        margin: 0;
+        outline: none;
+        -moz-appearance: textfield;
+        text-shadow: 0 2px 10px var(--card-bg);
+      }
+
+      input[type="number"]::-webkit-outer-spin-button,
+      input[type="number"]::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+      }
+
+      input[type="number"]:focus {
+        background: rgba(0, 0, 0, 0.05);
+        border-radius: 8px;
+      }
+
+      .btn-icon {
+        background: none;
+        border: none;
+        cursor: pointer;
+        padding: 5px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--text-color);
+        transition:
+          background 0.2s,
+          color 0.2s;
+      }
+
+      .btn-icon:hover {
+        background: rgba(0, 0, 0, 0.1);
+      }
+
+      body.dark-mode .btn-icon:hover {
+        background: rgba(255, 255, 255, 0.1);
+      }
+
+      .btn-icon svg {
+        width: 24px;
+        height: 24px;
+        fill: currentColor;
+        transform: none;
+      }
+
+      /* Play button slightly larger visual weight */
+      #btn-toggle svg {
+        width: 32px;
+        height: 32px;
+      }
+
+      .btn-settings.active {
+        color: #007bff;
+        background: rgba(0, 123, 255, 0.1);
+      }
+
+      .hidden-ctrl {
+        visibility: hidden !important;
+        display: block !important; /* Ensure it takes up space */
+      }
+
+      .gone {
+        display: none !important;
+      }
+
+      /* Settings Panel */
+      .settings-panel {
+        background: var(--settings-bg);
+        padding: 15px 25px;
+        border-radius: 8px;
+        box-shadow: 0 4px 12px var(--card-shadow);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        width: 300px; /* Fixed width to prevent shrinking */
+        box-sizing: border-box;
+        transition:
+          opacity 0.3s ease,
+          transform 0.3s ease,
+          background-color 0.3s;
+        margin-top: 10px; /* Add some spacing from the button */
+      }
+
+      .settings-panel.hidden {
+        display: none;
+      }
+
+      .setting-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 14px;
+        color: var(--text-color);
+      }
+
+      .setting-item label {
+        cursor: pointer;
+      }
+
+      input[type="color"] {
+        border: none;
+        width: 30px;
+        height: 30px;
+        cursor: pointer;
+        background: none;
+      }
+
+      /* The dynamic colored sector */
+      #time-slice {
+        fill: rgb(53, 132, 228);
+        transition: fill 0.3s ease;
+      }
+
+      #face-markings line {
+        stroke: var(--tick-color);
+        stroke-width: 2;
+        transition: stroke 0.3s;
+      }
+
+      .circle-bg {
+        fill: none;
+        stroke: var(--clock-face-stroke);
+        stroke-width: 1;
+        transition: stroke 0.3s;
+      }
+
+      @keyframes flash-alert {
+        0% {
+          background-color: var(--bg-color);
+        }
+        50% {
+          background-color: rgba(231, 76, 60, 0.3);
+        }
+        100% {
+          background-color: var(--bg-color);
+        }
+      }
+
+      body.alarm-active {
+        animation: flash-alert 1s infinite;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="timer-wrapper">
+      <div class="timer-container">
+        <svg viewBox="0 0 240 240">
+          <!-- Circle Background centered at 120,120. Radius 90 leaves room for ticks/text -->
+          <circle cx="120" cy="120" r="90" class="circle-bg" />
+
+          <!-- The Countdown Slice -->
+          <path id="time-slice" d="" />
+
+          <!-- Ticks and Numbers Container -->
+          <g id="face-markings"></g>
+        </svg>
+
+        <div class="input-container">
+          <input
+            type="number"
+            id="minutes-input"
+            min="1"
+            max="999"
+            value="15"
+            placeholder="Min"
+          />
+        </div>
+
+        <div class="controls-container">
+          <!-- Play/Pause Button -->
+          <button
+            id="btn-toggle"
+            class="btn-icon btn-main"
+            onclick="toggleTimer()"
+            title="Start/Pause"
+          >
+            <!-- Play Icon -->
+            <svg id="icon-play" viewBox="0 0 448 512">
+              <path
+                fill="currentColor"
+                d="M91.2 36.9c-12.4-6.8-27.4-6.5-39.6 .7S32 57.9 32 72l0 368c0 14.1 7.5 27.2 19.6 34.4s27.2 7.5 39.6 .7l336-184c12.8-7 20.8-20.5 20.8-35.1s-8-28.1-20.8-35.1l-336-184z"
+              />
+            </svg>
+            <!-- Pause Icon (hidden initially) -->
+            <svg id="icon-pause" viewBox="0 0 384 512" class="gone">
+              <path
+                fill="currentColor"
+                d="M48 32C21.5 32 0 53.5 0 80L0 432c0 26.5 21.5 48 48 48l64 0c26.5 0 48-21.5 48-48l0-352c0-26.5-21.5-48-48-48L48 32zm224 0c-26.5 0-48 21.5-48 48l0 352c0 26.5 21.5 48 48 48l64 0c26.5 0 48-21.5 48-48l0-352c0-26.5-21.5-48-48-48l-64 0z"
+              />
+            </svg>
+          </button>
+
+          <!-- Reset Button -->
+          <button
+            id="btn-reset"
+            class="btn-icon hidden-ctrl"
+            onclick="resetTimer()"
+            title="Reset"
+          >
+            <svg viewBox="0 0 512 512">
+              <path
+                fill="currentColor"
+                d="M436.7 74.7L448 85.4 448 32c0-17.7 14.3-32 32-32s32 14.3 32 32l0 128c0 17.7-14.3 32-32 32l-128 0c-17.7 0-32-14.3-32-32s14.3-32 32-32l47.9 0-7.6-7.2c-.2-.2-.4-.4-.6-.6-75-75-196.5-75-271.5 0s-75 196.5 0 271.5 196.5 75 271.5 0c8.2-8.2 15.5-16.9 21.9-26.1 10.1-14.5 30.1-18 44.6-7.9s18 30.1 7.9 44.6c-8.5 12.2-18.2 23.8-29.1 34.7-100 100-262.1 100-362 0S-25 175 75 75c99.9-99.9 261.7-100 361.7-.3z"
+              />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <!-- Settings Button -->
+      <button
+        id="btn-settings"
+        class="btn-icon btn-settings"
+        onclick="toggleSettings()"
+        title="Settings"
+      >
+        <svg viewBox="0 0 512 512">
+          <path
+            fill="currentColor"
+            d="M195.1 9.5C198.1-5.3 211.2-16 226.4-16l59.8 0c15.2 0 28.3 10.7 31.3 25.5L332 79.5c14.1 6 27.3 13.7 39.3 22.8l67.8-22.5c14.4-4.8 30.2 1.2 37.8 14.4l29.9 51.8c7.6 13.2 4.9 29.8-6.5 39.9L447 233.3c.9 7.4 1.3 15 1.3 22.7s-.5 15.3-1.3 22.7l53.4 47.5c11.4 10.1 14 26.8 6.5 39.9l-29.9 51.8c-7.6 13.1-23.4 19.2-37.8 14.4l-67.8-22.5c-12.1 9.1-25.3 16.7-39.3 22.8l-14.4 69.9c-3.1 14.9-16.2 25.5-31.3 25.5l-59.8 0c-15.2 0-28.3-10.7-31.3-25.5l-14.4-69.9c-14.1-6-27.2-13.7-39.3-22.8L73.5 432.3c-14.4 4.8-30.2-1.2-37.8-14.4L5.8 366.1c-7.6-13.2-4.9-29.8 6.5-39.9l53.4-47.5c-.9-7.4-1.3-15-1.3-22.7s.5-15.3 1.3-22.7L12.3 185.8c-11.4-10.1-14-26.8-6.5-39.9L35.7 94.1c7.6-13.2 23.4-19.2 37.8-14.4l67.8 22.5c12.1-9.1 25.3-16.7 39.3-22.8L195.1 9.5zM256.3 336a80 80 0 1 0 -.6-160 80 80 0 1 0 .6 160z"
+          />
+        </svg>
+      </button>
+
+      <div id="settings-panel" class="settings-panel hidden">
+        <div class="setting-item">
+          <label for="color-picker">Timer Color</label>
+          <input type="color" id="color-picker" value="#e74c3c" />
+        </div>
+        <div class="setting-item">
+          <label for="sound-toggle">Sound on Finish</label>
+          <input type="checkbox" id="sound-toggle" checked />
+        </div>
+        <div class="setting-item">
+          <label for="dark-mode-toggle">Dark Mode</label>
+          <input type="checkbox" id="dark-mode-toggle" />
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const timeSlice = document.getElementById("time-slice");
+      const minutesInput = document.getElementById("minutes-input");
+      const faceMarkings = document.getElementById("face-markings");
+      const settingsPanel = document.getElementById("settings-panel");
+      const colorPicker = document.getElementById("color-picker");
+      const soundToggle = document.getElementById("sound-toggle");
+      const darkModeToggle = document.getElementById("dark-mode-toggle");
+
+      // Icons / Buttons
+      const iconPlay = document.getElementById("icon-play");
+      const iconPause = document.getElementById("icon-pause");
+      const btnReset = document.getElementById("btn-reset");
+      const btnSettings = document.getElementById("btn-settings");
+
+      let totalTimeSeconds = 0;
+      let remainingTimeSeconds = 0;
+      let timerInterval = null;
+      let isRunning = false;
+      // Track the value placed in the input by the timer to distinguish from user input
+      let lastTimerDisplayValue = null;
+
+      // Constants for drawing
+      const VIEW_SIZE = 240;
+      const CENTER = VIEW_SIZE / 2; // 120
+      const RADIUS = 90; // Radius of the main circle
+
+      // Initialize layout
+      drawFace();
+      updateSlice(15 * 60); // Default visual state
+
+      // Check system preference for Dark Mode
+      if (
+        window.matchMedia &&
+        window.matchMedia("(prefers-color-scheme: dark)").matches
+      ) {
+        document.body.classList.add("dark-mode");
+        darkModeToggle.checked = true;
+      }
+
+      function updateControlsUI() {
+        // Play/Pause Toggle Visuals
+        if (isRunning) {
+          iconPlay.classList.add("gone");
+          iconPause.classList.remove("gone");
+        } else {
+          iconPlay.classList.remove("gone");
+          iconPause.classList.add("gone");
+        }
+
+        // Reset Button Visibility
+        // Show if running (active session) OR if paused with elapsed time.
+        if (
+          isRunning ||
+          (totalTimeSeconds > 0 && remainingTimeSeconds < totalTimeSeconds)
+        ) {
+          btnReset.classList.remove("hidden-ctrl");
+        } else {
+          btnReset.classList.add("hidden-ctrl");
+        }
+      }
+
+      function drawFace() {
+        for (let i = 0; i < 60; i++) {
+          const angleDeg = i * 6;
+          const angleRad = (angleDeg * Math.PI) / 180;
+
+          const isMajor = i % 5 === 0;
+          const tickLen = isMajor ? 10 : 5;
+
+          const x1 = CENTER + RADIUS * Math.cos(angleRad);
+          const y1 = CENTER + RADIUS * Math.sin(angleRad);
+          const x2 = CENTER + (RADIUS - tickLen) * Math.cos(angleRad);
+          const y2 = CENTER + (RADIUS - tickLen) * Math.sin(angleRad);
+
+          const line = document.createElementNS(
+            "http://www.w3.org/2000/svg",
+            "line",
+          );
+          line.setAttribute("x1", x1);
+          line.setAttribute("y1", y1);
+          line.setAttribute("x2", x2);
+          line.setAttribute("y2", y2);
+
+          faceMarkings.appendChild(line);
+
+          if (isMajor) {
+            const textRadius = RADIUS + 20;
+            const tx = CENTER + textRadius * Math.cos(angleRad);
+            const ty = CENTER + textRadius * Math.sin(angleRad);
+
+            const text = document.createElementNS(
+              "http://www.w3.org/2000/svg",
+              "text",
+            );
+            text.setAttribute("x", tx);
+            text.setAttribute("y", ty);
+            text.setAttribute("class", "clock-text");
+            text.setAttribute("transform", `rotate(90, ${tx}, ${ty})`);
+            text.textContent = i;
+            faceMarkings.appendChild(text);
+          }
+        }
+      }
+
+      function updateSlice(remaining) {
+        const MAX_DIAL_MINUTES = 60;
+        const MAX_DIAL_SECONDS = MAX_DIAL_MINUTES * 60;
+
+        // If remaining is 60 minutes or more, show full circle.
+        if (remaining >= MAX_DIAL_SECONDS) {
+          // Draw a full circle
+          const cx = CENTER;
+          const cy = CENTER;
+          const r = RADIUS;
+          const d = [
+            `M ${cx} ${cy}`,
+            `M ${cx + r} ${cy}`,
+            `A ${r} ${r} 0 1 1 ${cx - r} ${cy}`, // Arc to left side
+            `A ${r} ${r} 0 1 1 ${cx + r} ${cy}`, // Arc back to right side
+            `Z`,
+          ].join(" ");
+          timeSlice.setAttribute("d", d);
+          return;
+        }
+
+        // If remaining time is < 60 minutes, draw the pie slice
+        const fraction = remaining / MAX_DIAL_SECONDS;
+        const safeFraction = Math.max(0, Math.min(1, fraction));
+        const degrees = safeFraction * 360;
+
+        if (degrees <= 0) {
+          timeSlice.setAttribute("d", "");
+          return;
+        }
+
+        const cx = CENTER;
+        const cy = CENTER;
+        const r = RADIUS;
+
+        const radians = (degrees * Math.PI) / 180;
+        const endX = cx + r * Math.cos(radians);
+        const endY = cy + r * Math.sin(radians);
+
+        const largeArcFlag = degrees > 180 ? 1 : 0;
+
+        const d = [
+          `M ${cx} ${cy}`,
+          `L ${cx + r} ${cy}`,
+          `A ${r} ${r} 0 ${largeArcFlag} 1 ${endX} ${endY}`,
+          `Z`,
+        ].join(" ");
+
+        timeSlice.setAttribute("d", d);
+      }
+
+      function toggleTimer() {
+        if (isRunning) {
+          stopTimer();
+        } else {
+          startTimer();
+        }
+      }
+
+      let alarmInterval = null;
+
+      function startTimer() {
+        stopAlarm(); // Ensure alarm is stopped if restarting
+        let mins = parseFloat(minutesInput.value);
+        if (isNaN(mins) || mins < 1) mins = 1;
+        if (mins > 999) mins = 999;
+
+        minutesInput.value = mins;
+        lastTimerDisplayValue = mins;
+
+        if (remainingTimeSeconds <= 0.5) {
+          remainingTimeSeconds = mins * 60;
+          totalTimeSeconds = mins * 60;
+        }
+
+        isRunning = true;
+        minutesInput.disabled = true;
+
+        const startTime = Date.now();
+        const initialRemaining = remainingTimeSeconds;
+
+        timerInterval = setInterval(() => {
+          const elapsed = (Date.now() - startTime) / 1000;
+          remainingTimeSeconds = initialRemaining - elapsed;
+
+          if (remainingTimeSeconds <= 0) {
+            remainingTimeSeconds = 0;
+            minutesInput.value = 0;
+            lastTimerDisplayValue = 0;
+            finishTimer();
+          } else {
+            const displayMins = Math.floor(remainingTimeSeconds / 60);
+            minutesInput.value = displayMins;
+            lastTimerDisplayValue = displayMins;
+          }
+
+          updateSlice(remainingTimeSeconds);
+        }, 50);
+
+        updateControlsUI();
+      }
+
+      function finishTimer() {
+        stopTimer();
+        minutesInput.disabled = false;
+        updateSlice(0);
+        startAlarm();
+      }
+
+      function stopTimer() {
+        isRunning = false;
+        clearInterval(timerInterval);
+        minutesInput.disabled = false;
+        updateControlsUI();
+      }
+
+      function resetTimer() {
+        stopAlarm(); // Stop alarm if active
+        stopTimer();
+        const originalMins = Math.round(totalTimeSeconds / 60);
+        minutesInput.value = originalMins;
+        lastTimerDisplayValue = originalMins;
+
+        remainingTimeSeconds = totalTimeSeconds;
+        updateSlice(remainingTimeSeconds);
+        updateControlsUI();
+      }
+
+      function toggleSettings() {
+        settingsPanel.classList.toggle("hidden");
+        btnSettings.classList.toggle("active");
+      }
+
+      function startAlarm() {
+        // Visual Flash
+        document.body.classList.add("alarm-active");
+
+        // Audio Loop
+        if (soundToggle.checked) {
+          playBeep(); // Play one immediately
+          alarmInterval = setInterval(playBeep, 1000); // Loop every second
+        }
+      }
+
+      function stopAlarm() {
+        if (alarmInterval) {
+          clearInterval(alarmInterval);
+          alarmInterval = null;
+        }
+        document.body.classList.remove("alarm-active");
+      }
+
+      function playBeep() {
+        try {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContext) return;
+
+          const ctx = new AudioContext();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc.type = "sine";
+          const now = ctx.currentTime;
+
+          osc.frequency.setValueAtTime(880, now);
+          gain.gain.setValueAtTime(0.1, now);
+
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+
+          osc.start(now);
+          osc.stop(now + 0.5);
+        } catch (e) {
+          console.error("Audio play failed", e);
+        }
+      }
+
+      minutesInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          stopAlarm(); // Stop alarm on interaction
+          minutesInput.blur();
+          toggleTimer();
+        }
+      });
+
+      // Event Listener for Value Change (Enter or Blur)
+      minutesInput.addEventListener("change", (e) => {
+        stopAlarm(); // Stop alarm on interaction
+        if (!isRunning) {
+          let val = parseFloat(e.target.value);
+          if (isNaN(val) || val < 1) val = 1;
+          if (val > 999) val = 999;
+
+          e.target.value = val;
+
+          if (val !== lastTimerDisplayValue) {
+            remainingTimeSeconds = val * 60;
+            totalTimeSeconds = val * 60;
+            lastTimerDisplayValue = val;
+          }
+
+          updateSlice(remainingTimeSeconds);
+          updateControlsUI();
+        }
+      });
+
+      colorPicker.addEventListener("input", (e) => {
+        timeSlice.style.fill = e.target.value;
+      });
+
+      darkModeToggle.addEventListener("change", (e) => {
+        if (e.target.checked) {
+          document.body.classList.add("dark-mode");
+        } else {
+          document.body.classList.remove("dark-mode");
+        }
+      });
+    </script>
+  </body>
+</html>
